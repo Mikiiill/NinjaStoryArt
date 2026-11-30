@@ -221,14 +221,14 @@ user.statusEffects.push(StatusEffect.ShadowClone(3, 0, skills.barrage.bind(skill
             return false;
         }
         user.hp = Math.max(0, Math.min(user.maxHp, user.hp - 3));
-        logBattle(`<strong><span class="output-text-\( {user === player ? 'player' : 'enemy'}"> ${user.name}</span></strong> loses 3 HP to create clones!`);
+        logBattle(`<strong><span class="output-text-\( {user === player ? 'player' : 'enemy'}"> ${user.name}</span></strong> loses 3 HP to create a clone!`);
     }
 
     updateBattleUI();
     if (DeathCheck()) return true;
     await sleep(2000);
 
-    logBattle(`<strong><span class="output-text-\( {user === player ? 'player' : 'enemy'}"> ${user.name}</span></strong> gains <strong>2<span class="output-text-neutral">water clone</span></strong> <span class="status-shadowcloneeffect">👥</span>!`);
+    logBattle(`<strong><span class="output-text-\( {user === player ? 'player' : 'enemy'}"> ${user.name}</span></strong> gains <strong>1<span class="output-text-neutral">water clone</span></strong> <span class="status-shadowcloneeffect">👥</span>!`);
     updateBattleUI();
     if (DeathCheck()) return true;
     await sleep(2000);
@@ -718,6 +718,19 @@ async dynamicEntry(user, target) {
         // Blocked: No burn applied, but still chain (tactical pressure)
         logBattle(`<strong><span class="output-text-\( {target === player ? 'player' : 'enemy'}"> ${target.name}</span></strong>'s defense blocks the <strong><span class="output-text-fire">fire tag</span></strong> !`);
         updateBattleUI();
+    let usableSkills = user.activeJutsu.filter(skill => 
+        !skill.support && skill.name !== "firetag"  // Exclude self to avoid loops
+    );
+
+    let nextSkill = usableSkills.length > 0 
+        ? usableSkills[Math.floor(Math.random() * usableSkills.length)] 
+        : null;
+
+    if (nextSkill) {
+        logBattle(`<strong><span class="output-text-\( {user === player ? 'player' : 'enemy'}"> ${user.name}</span></strong> chains with <strong><span class="output-text-neutral">${nextSkill.name}</span></strong> !`);
+        updateBattleUI();
+        await nextSkill.skillFunction(user, target);
+        if (DeathCheck()) return true;
         await sleep(2000);
     } else {
         // Passes: Apply burn
