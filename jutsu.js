@@ -26,6 +26,7 @@ class Skills {
     initializeSkills() {
         this.skills = [
             new BattleSkill("Barrage", ["Taijutsu"], {}, this.barrage.bind(this), "taijutsu", false, "D-Rank"),
+            new BattleSkill("IronBarrage", ["Taijutsu", "Earth"], { Taijutsu: "C-Rank" , Earth: "C-Rank" }, this.Ironbarrage.bind(this), "taijutsu", false, "B-Rank"),
 
             new BattleSkill("Kunai", ["Ninjutsu", "Taijutsu"], { Ninjutsu: "C-Rank", Taijutsu: "C-Rank" }, this.kunai.bind(this), "ninjutsu", false, "B-Rank"),
 
@@ -62,7 +63,8 @@ class Skills {
             //new
             new BattleSkill("Razor Wind Jutsu", ["Ninjutsu", "Wind"], { Wind: "C-Rank" }, this.razorWindJutsu.bind(this), "wind", false, "C-Rank"),
             new BattleSkill("Wind Shuriken Jutsu", ["Wind"], { Wind: "B-Rank" }, this.windShurikenJutsu.bind(this), "wind", false, "B-Rank"),
-          
+            new BattleSkill("Lifting Winds", ["Ninjutsu", "Wind"], { Ninjutsu: "C-Rank", Wind: "C-Rank" }, this.liftingwinds.bind(this), "ninjutsu", true, "A-Rank"),
+            new BattleSkill("Flatuant Winds", ["Genjutsu", "Wind", "Ninjutsu"], { Genjutsu: "C-Rank", Wind: "C-Rank", Ninjutsu: "C-Rank" }, this.flatuantwinds.bind(this), "Genjutsu", true, "A-Rank"),
 
 
            
@@ -107,6 +109,39 @@ class Skills {
         return this.skills.find(skill => skill.name === name);
     }
 
+
+    async Ironbarrage(user, target) {
+    let baseDamage = Math.floor(Math.random() * 2) + 2;
+    let comboDamage = Math.floor(Math.random() * 2) + 2;
+    let damage = baseDamage + comboDamage; // Full combo damage
+
+    // Call TriggeredCheck before applying damage
+    if (await TriggeredCheck(user, target, this, damage)) {
+        // If blocked by summon (e.g., Log), log the absorption
+        logBattle(`<strong><span class="output-text-${user === player ? 'player' : 'enemy'}">${user.name}</span></strong> <span class="output-text-neutral">barrage</span> is blocked!`);
+        updateBattleUI();
+        await sleep(2000);
+        return false; // Exit early if blocked
+    }
+
+    // Apply base damage if not blocked
+    target.hp = Math.max(0, Math.min(target.maxHp, target.hp - baseDamage));
+    logBattle(`<strong><span class="output-text-${user === player ? 'player' : 'enemy'}">${user.name}</span></strong> attacks <strong><span class="output-text-${target === player ? 'player' : 'enemy'}">${target.name}</span></strong> with <strong><span class="output-text-neutral">barrage</span></strong> for <strong>${baseDamage} damage</strong> !`);
+    updateBattleUI();
+    if (DeathCheck()) return true;
+    await sleep(2000);
+
+    if (target.hp > 0) {
+        target.hp = Math.max(0, Math.min(target.maxHp, target.hp - comboDamage));
+        logBattle(`<strong><span class="output-text-${user === player ? 'player' : 'enemy'}">${user.name}</span></strong> combos <strong>${target.name}</strong> for <strong>${comboDamage} damage</strong> !`);
+        updateBattleUI();
+        if (DeathCheck()) return true;
+        await sleep(2000);
+    }
+    return false;
+}
+
+
     async barrage(user, target) {
     let baseDamage = Math.floor(Math.random() * 2) + 1;
     let comboDamage = Math.floor(Math.random() * 2) + 1;
@@ -148,10 +183,10 @@ class Skills {
     }
 
 
-    async afterimage(user, target) {
-        
-target.statusEffects.push(StatusEffect.Doom(5, 1));
-user.statusEffects.push(StatusEffect.Substitute(1, 0));
+    async liftingwinds(user, target) {
+        user.statusEffects.push(StatusEffect.Substitute(1, 0));
+        user.statusEffects.push(StatusEffect.Substitute(1, 0));
+        logBattle(`<strong><span class="output-text-${user === player ? 'player' : 'enemy'}">${user.name}</span></strong> gains <strong><span class="output-text-neutral">substitution</span></strong> <span class="status-substitution">🪵</span>!`);
         logBattle(`<strong><span class="output-text-${user === player ? 'player' : 'enemy'}">${user.name}</span></strong> gains <strong><span class="output-text-neutral">substitution</span></strong> <span class="status-substitution">🪵</span>!`);
         updateBattleUI();
         if (DeathCheck()) return true;
@@ -228,7 +263,7 @@ user.statusEffects.push(StatusEffect.ShadowClone(3, 0, skills.barrage.bind(skill
     if (DeathCheck()) return true;
     await sleep(2000);
 
-    logBattle(`<strong><span class="output-text-\( {user === player ? 'player' : 'enemy'}"> ${user.name}</span></strong> gains <strong>1<span class="output-text-neutral">water clone</span></strong> <span class="status-shadowcloneeffect">👥</span>!`);
+    logBattle(`<strong><span class="output-text-\( {user === player ? 'player' : 'enemy'}"> ${user.name}</span></strong> gains <strong>1 <span class="output-text-neutral">water clone</span></strong> <span class="status-shadowcloneeffect">👥</span>!`);
     updateBattleUI();
     if (DeathCheck()) return true;
     await sleep(2000);
@@ -280,6 +315,53 @@ user.statusEffects.push(StatusEffect.ShadowClone(3, 0, skills.barrage.bind(skill
     }
 
 
+    async flatuantwinds(user, target) {
+    logBattle("<strong><span class=\"output-text-" + (user === player ? "player" : "enemy") + "\">" + user.name + "</span></strong> exerts a strong flatulent wind!");
+
+    // Reduce duration of all triggered status effects on target by 1
+    target.statusEffects.forEach(function(status) {
+        if (status.triggered && status.duration > 0) {
+            status.duration = Math.max(0, status.duration - 1);
+        }
+    });
+
+    // Clean up any expired triggered statuses
+    target.statusEffects = target.statusEffects.filter(function(status) {
+        return !(status.triggered && status.duration <= 0);
+    });
+
+    updateBattleUI();
+    await sleep(1000);
+
+    // Add Doom
+    target.statusEffects.push(StatusEffect.Doom(5, 1));
+    logBattle("<strong><span class=\"output-text-" + (user === player ? "player" : "enemy") + "\">" + target.name + "</span></strong> target gains <span class=\"status-doom\">doom 💀</span>!");
+    updateBattleUI();
+
+    if (DeathCheck()) return true;
+    await sleep(2000);
+
+    // Chain logic
+    let usableSkills = user.activeJutsu.filter(function(skill) {
+        return !skill.support && skill.name !== "Dynamic Entry";
+    });
+
+    let nextSkill = usableSkills.length > 0
+        ? usableSkills[Math.floor(Math.random() * usableSkills.length)]
+        : null;
+
+    if (nextSkill) {
+        logBattle("<strong><span class=\"output-text-" + (user === player ? "player" : "enemy") + "\">" + user.name + "</span></strong> chains with <strong><span class=\"output-text-neutral\">" + nextSkill.name + "</span></strong>!");
+        updateBattleUI();
+        await nextSkill.skillFunction(user, target);
+        if (DeathCheck()) return true;
+        await sleep(2000);
+    }
+
+    return false;
+}
+
+    
     async razorWindJutsu(user, target) {
     logBattle(`<strong><span class="output-text-\( {user === player ? 'player' : 'enemy'}"> ${user.name}</span></strong> exerts a strong gust of wind hitting every thing in its path !`);
 
@@ -670,7 +752,66 @@ async dynamicEntry(user, target) {
 
 
 
+    async afterimage(user, target) {
+        
+target.statusEffects.push(StatusEffect.Doom(5, 1));
+user.statusEffects.push(StatusEffect.Substitute(1, 0));
+        logBattle(`<strong><span class="output-text-${user === player ? 'player' : 'enemy'}">${user.name}</span></strong> gains <strong><span class="output-text-neutral">substitution</span></strong> <span class="status-substitution">🪵</span>!`);
+        updateBattleUI();
+        if (DeathCheck()) return true;
+        await sleep(2000);
+        return true;
+    }
 
+    async flatuantwinds(user, target) {
+    target.statusEffects.push(StatusEffect.Doom(5, 1));
+    logBattle("<strong><span class=\"output-text-" + (target === player ? "player" : "enemy") + "\">" + target.name + "</span></strong> gains <span class=\"status-doom\">doom 💀</span>!");
+    logBattle("<strong><span class=\"output-text-" + (user === player ? "player" : "enemy") + "\">" + user.name + "</span></strong> exerts a strong flatulent wind!");
+
+    // Reduce duration of all triggered status effects on target by 1
+    if (target.statusEffects && target.statusEffects.length > 0) {
+        target.statusEffects.forEach(function(status) {
+            if (status.triggered && status.duration > 0) {
+                status.duration = Math.max(0, status.duration - 1);
+            }
+        });
+
+        target.statusEffects = target.statusEffects.filter(function(status) {
+            return !(status.triggered && status.duration <= 0);
+        });
+    }
+
+    updateBattleUI();
+    await sleep(1000);
+
+    // Add Doom
+    
+
+    if (DeathCheck()) return true;
+    await sleep(1500);
+
+    // Chain with a random non-support jutsu
+    var usableSkills = user.activeJutsu.filter(function(skill) {
+        return !skill.support && skill.name !== "Dynamic Entry" && skill.name !== "Flatuant Winds";
+    });
+
+    var nextSkill = usableSkills.length > 0
+        ? usableSkills[Math.floor(Math.random() * usableSkills.length)]
+        : null;
+
+    if (nextSkill) {
+        logBattle("<strong><span class=\"output-text-" + (user === player ? "player" : "enemy") + "\">" + user.name + "</span></strong> chains with <strong>" + nextSkill.name + "</strong>!");
+        updateBattleUI();
+        await nextSkill.skillFunction(user, target);
+        if (DeathCheck()) return true;
+        await sleep(1500);
+    }
+
+    return false;
+    }
+    
+
+    
     async smokebomb(user, target) {
     const damage = 0;
 
@@ -718,19 +859,6 @@ async dynamicEntry(user, target) {
         // Blocked: No burn applied, but still chain (tactical pressure)
         logBattle(`<strong><span class="output-text-\( {target === player ? 'player' : 'enemy'}"> ${target.name}</span></strong>'s defense blocks the <strong><span class="output-text-fire">fire tag</span></strong> !`);
         updateBattleUI();
-    let usableSkills = user.activeJutsu.filter(skill => 
-        !skill.support && skill.name !== "firetag"  // Exclude self to avoid loops
-    );
-
-    let nextSkill = usableSkills.length > 0 
-        ? usableSkills[Math.floor(Math.random() * usableSkills.length)] 
-        : null;
-
-    if (nextSkill) {
-        logBattle(`<strong><span class="output-text-\( {user === player ? 'player' : 'enemy'}"> ${user.name}</span></strong> chains with <strong><span class="output-text-neutral">${nextSkill.name}</span></strong> !`);
-        updateBattleUI();
-        await nextSkill.skillFunction(user, target);
-        if (DeathCheck()) return true;
         await sleep(2000);
     } else {
         // Passes: Apply burn
